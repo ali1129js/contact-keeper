@@ -35,3 +35,4 @@ See `parsePage` in `server/src/routes/contacts.ts` and `Home` in `client/src/pag
 The route only reads. It does not call the demo-reset cron or change any documents. Another user's token gets that user's list, or an empty `contacts` array, never yours. The home screen **Export JSON** button downloads `contact-keeper-export.json` from this endpoint.
 
 See `buildContactExport` and `GET /export` in `server/src/routes/contacts.ts`, `contactExportSchema` in `server/src/schemas.ts`, and `ExportContactsButton` in `client/src/components/ExportContactsButton.tsx`.
+The README contact-list shots (Graphite as the main screenshot, plus Khaki and Midnight) were taken against `npm run demo` with the fictional seed data, not live user contacts.

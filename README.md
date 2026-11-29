@@ -10,7 +10,7 @@ See [docs/LEARN.md](docs/LEARN.md) for how JWT auth, Zod validation, `npm run de
 
 ![Contact Keeper screenshot](docs/screenshot.png)
 
-**Themes:** Khaki (light), Graphite and Midnight (dark), chosen in the navbar and stored in this browser; without a choice the system colour scheme decides (Khaki or Graphite). Motion is off by default and `prefers-reduced-motion` always keeps it off. Login page in each theme: [Khaki](docs/theme-khaki.png), [Graphite](docs/theme-graphite.png), [Midnight](docs/theme-midnight.png). The main screenshot above predates the themes (the contact list needs a running backend, so it was not retaken).
+**Themes:** Khaki (light), Graphite and Midnight (dark), chosen in the navbar and stored in this browser; without a choice the system colour scheme decides (Khaki or Graphite). Motion is off by default and `prefers-reduced-motion` always keeps it off. The main screenshot is the contact list in Graphite, taken from `npm run demo` with fictional seed data. The same list in [Khaki](docs/list-khaki.png), [Graphite](docs/list-graphite.png) and [Midnight](docs/list-midnight.png). Login page in each theme: [Khaki](docs/theme-khaki.png), [Graphite](docs/theme-graphite.png), [Midnight](docs/theme-midnight.png).
 
 ## Stack
 
