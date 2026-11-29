@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { isValidObjectId } from "mongoose";
 import { Contact } from "../models/Contact.js";
-import { contactSchema, contactUpdateSchema } from "../schemas.js";
+import { contactExportSchema, contactSchema, contactUpdateSchema } from "../schemas.js";
 import { validateBody } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/auth.js";
 
@@ -25,9 +25,48 @@ export function parsePage(query: { limit?: unknown; offset?: unknown }):
   return { limit, offset };
 }
 
+
+export const EXPORT_FILENAME = "contact-keeper-export.json";
+
+interface ExportedContactFields {
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  type: "personal" | "professional";
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export function buildContactExport(
+  docs: readonly ExportedContactFields[],
+  exportedAt: Date = new Date(),
+) {
+  const payload = {
+    version: 1 as const,
+    exportedAt: exportedAt.toISOString(),
+    contacts: docs.map((c) => ({
+      name: c.name,
+      ...(c.email ? { email: c.email } : {}),
+      ...(c.phone ? { phone: c.phone } : {}),
+      type: c.type,
+      createdAt: c.createdAt.toISOString(),
+      updatedAt: c.updatedAt.toISOString(),
+    })),
+  };
+  return contactExportSchema.parse(payload);
+}
+
 export function contactsRouter(jwtSecret: string): Router {
   const router = Router();
   router.use(requireAuth(jwtSecret));
+
+  router.get("/export", async (req, res) => {
+    const docs = await Contact.find({ user: req.userId }).sort({ createdAt: -1 });
+    const body = buildContactExport(docs);
+    res.setHeader("Content-Disposition", `attachment; filename="${EXPORT_FILENAME}"`);
+    res.json(body);
+  });
+
 
   router.get("/", async (req, res) => {
     const page = parsePage(req.query);

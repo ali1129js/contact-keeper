@@ -22,3 +22,18 @@ export interface ContactPage {
   limit: number;
   offset: number;
 }
+
+export interface ContactExportItem {
+  name: string;
+  email?: string;
+  phone?: string;
+  type: ContactType;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ContactExport {
+  version: 1;
+  exportedAt: string;
+  contacts: ContactExportItem[];
+}

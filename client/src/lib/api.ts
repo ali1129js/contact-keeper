@@ -1,4 +1,4 @@
-import type { Contact, ContactInput, ContactPage, User } from "./types";
+import type { Contact, ContactExport, ContactInput, ContactPage, User } from "./types";
 
 const BASE = import.meta.env.VITE_API_URL ?? "";
 const TOKEN_KEY = "ck_token";
@@ -58,4 +58,5 @@ export const api = {
   updateContact: (id: string, c: Partial<ContactInput>) =>
     request<Contact>(`/contacts/${id}`, { method: "PUT", body: JSON.stringify(c) }),
   deleteContact: (id: string) => request<{ msg: string }>(`/contacts/${id}`, { method: "DELETE" }),
+  exportContacts: () => request<ContactExport>("/contacts/export"),
 };

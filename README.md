@@ -1,12 +1,12 @@
 # Contact Keeper
 
-A full stack contact manager: sign up, log in and keep a private list of personal and professional contacts with add, edit, delete and instant filtering.
+A full stack contact manager: sign up, log in and keep a private list of personal and professional contacts with add, edit, delete, instant filtering and a JSON export of your own contacts.
 
 Originally built in 2019 as a MERN learning project, refreshed in 2026 as a strict TypeScript app with validation, tests and env-only configuration.
 
 Live app: https://contacts.ali1129.dev
 
-See [docs/LEARN.md](docs/LEARN.md) for how JWT auth, Zod validation and `npm run demo` work.
+See [docs/LEARN.md](docs/LEARN.md) for how JWT auth, Zod validation, `npm run demo` and the JSON export work.
 
 ![Contact Keeper screenshot](docs/screenshot.png)
 
@@ -75,6 +75,7 @@ All contact routes need an `Authorization: Bearer <token>` header and only ever 
 | POST | `/api/auth/login` | `{ email, password }` |
 | GET | `/api/auth/me` | |
 | GET | `/api/contacts` | Query: `limit` (default 20, max 100) and `offset` (default 0). Response: `{ contacts, total, limit, offset }` |
+| GET | `/api/contacts/export` | Response: `{ version: 1, exportedAt, contacts }` (all of the caller's contacts, as a downloadable JSON file). |
 | POST | `/api/contacts` | `{ name, email?, phone?, type? }` |
 | PUT | `/api/contacts/:id` | any contact fields |
 | DELETE | `/api/contacts/:id` | |

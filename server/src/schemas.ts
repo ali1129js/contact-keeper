@@ -37,3 +37,21 @@ export const contactUpdateSchema = contactSchema.partial();
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ContactInput = z.infer<typeof contactSchema>;
+
+export const contactExportItemSchema = z.object({
+  name: z.string().min(1).max(100),
+  email: z.string().email().optional(),
+  phone: z.string().max(200).optional(),
+  type: z.enum(CONTACT_TYPES),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+});
+
+export const contactExportSchema = z.object({
+  version: z.literal(1),
+  exportedAt: z.iso.datetime(),
+  contacts: z.array(contactExportItemSchema),
+});
+
+export type ContactExport = z.infer<typeof contactExportSchema>;
+export type ContactExportItem = z.infer<typeof contactExportItemSchema>;

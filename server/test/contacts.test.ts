@@ -1,5 +1,8 @@
 import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
+import { contactExportSchema } from "../src/schemas.js";
+import { Contact } from "../src/models/Contact.js";
+import { DEMO_CONTACTS, DEMO_USER, seed } from "../src/scripts/seed.js";
 import { app, useTestDb } from "./setup.js";
 
 useTestDb();
@@ -106,5 +109,67 @@ describe("contacts API", () => {
     expect((await request(app).get("/api/contacts?limit=101").set(auth())).status).toBe(400);
     expect((await request(app).get("/api/contacts?offset=-1").set(auth())).status).toBe(400);
     expect((await request(app).get("/api/contacts?limit=abc").set(auth())).status).toBe(400);
+  });
+
+  it("exports only the caller's contacts as a versioned JSON file", async () => {
+    await request(app).post("/api/contacts").set(auth()).send({
+      name: "Ada Quill",
+      email: "ada@example.com",
+      phone: "555-0101",
+      type: "professional",
+    });
+    await request(app).post("/api/contacts").set(auth()).send({ name: "Bram" });
+
+    const other = await tokenFor("other@example.com");
+    const otherAuth = { Authorization: `Bearer ${other}` };
+    await request(app).post("/api/contacts").set(otherAuth).send({ name: "Private Other" });
+
+    const exported = await request(app).get("/api/contacts/export").set(auth());
+    expect(exported.status).toBe(200);
+    expect(exported.headers["content-disposition"]).toBe('attachment; filename="contact-keeper-export.json"');
+    const parsed = contactExportSchema.parse(exported.body);
+    expect(parsed.version).toBe(1);
+    expect(parsed.contacts.map((c) => c.name)).toEqual(["Bram", "Ada Quill"]);
+    expect(parsed.contacts[1]).toMatchObject({
+      name: "Ada Quill",
+      email: "ada@example.com",
+      phone: "555-0101",
+      type: "professional",
+    });
+    expect(parsed.contacts.some((c) => c.name === "Private Other")).toBe(false);
+    expect(JSON.stringify(parsed)).not.toContain("other@example.com");
+    expect(JSON.stringify(parsed)).not.toMatch(/"user"/);
+
+    const otherExport = await request(app).get("/api/contacts/export").set(otherAuth);
+    expect(otherExport.status).toBe(200);
+    const otherParsed = contactExportSchema.parse(otherExport.body);
+    expect(otherParsed.contacts.map((c) => c.name)).toEqual(["Private Other"]);
+    expect(otherParsed.contacts.some((c) => c.name === "Ada Quill" || c.name === "Bram")).toBe(false);
+  });
+
+  it("requires authentication to export and still matches the schema when empty", async () => {
+    expect((await request(app).get("/api/contacts/export")).status).toBe(401);
+    const empty = await request(app).get("/api/contacts/export").set(auth());
+    expect(empty.status).toBe(200);
+    const parsed = contactExportSchema.parse(empty.body);
+    expect(parsed.contacts).toEqual([]);
+  });
+
+  it("does not change contacts or trigger a demo reset when exporting", async () => {
+    await seed(4);
+    const login = await request(app).post("/api/auth/login").send({ email: DEMO_USER.email, password: DEMO_USER.password });
+    const demoAuth = { Authorization: `Bearer ${login.body.token}` };
+    const before = await request(app).get("/api/contacts?limit=100").set(demoAuth);
+    const beforeCount = await Contact.countDocuments();
+    const beforeNames = before.body.contacts.map((c: { name: string }) => c.name);
+
+    const exported = await request(app).get("/api/contacts/export").set(demoAuth);
+    expect(exported.status).toBe(200);
+    expect(contactExportSchema.parse(exported.body).contacts.map((c) => c.name)).toEqual(beforeNames);
+
+    const after = await request(app).get("/api/contacts?limit=100").set(demoAuth);
+    expect(after.body.contacts.map((c: { name: string }) => c.name)).toEqual(beforeNames);
+    expect(after.body.total).toBe(DEMO_CONTACTS.length);
+    expect(await Contact.countDocuments()).toBe(beforeCount);
   });
 });

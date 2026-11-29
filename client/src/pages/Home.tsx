@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ContactFilter, filterContacts } from "../components/ContactFilter";
+import { ExportContactsButton } from "../components/ExportContactsButton";
 import { ContactForm } from "../components/ContactForm";
 import { ContactItem } from "../components/ContactItem";
 import { api } from "../lib/api";
@@ -70,11 +71,14 @@ export function Home() {
       <section>
         <div className="list-toolbar">
           <ContactFilter value={query} onChange={setQuery} />
-          {!loading && (
-            <p className="muted list-count" aria-live="polite">
-              {countLabel}
-            </p>
-          )}
+          <div className="list-toolbar-meta">
+            {!loading && (
+              <p className="muted list-count" aria-live="polite">
+                {countLabel}
+              </p>
+            )}
+            <ExportContactsButton />
+          </div>
         </div>
         {loading ? (
           <p className="muted">Loading contacts...</p>

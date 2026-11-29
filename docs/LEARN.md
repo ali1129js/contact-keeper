@@ -27,3 +27,11 @@ See `server/src/scripts/demo.ts` and `server/src/scripts/seed.ts`.
 The client loads five contacts at a time, shows a count (`3 of 6 contacts`), and offers **Load more** while `contacts.length < total`. Adding or deleting a contact updates the loaded list and the total without refetching the first page. The demo seed is still six fictional contacts; five plus one remaining is enough to see the second page.
 
 See `parsePage` in `server/src/routes/contacts.ts` and `Home` in `client/src/pages/Home.tsx`.
+
+## JSON export of your contacts
+
+`GET /api/contacts` is paged, so a client-side download of the loaded list would miss anything still on later pages. `GET /api/contacts/export` is also authenticated and still scoped to `req.userId`, but it returns every matching contact in one versioned file: `{ version: 1, exportedAt, contacts }`. The items are portable fields only (name, optional email and phone, type, timestamps). Database ids and the owning user are left out, so the file is a copy you can keep, not a dump of the database.
+
+The route only reads. It does not call the demo-reset cron or change any documents. Another user's token gets that user's list, or an empty `contacts` array, never yours. The home screen **Export JSON** button downloads `contact-keeper-export.json` from this endpoint.
+
+See `buildContactExport` and `GET /export` in `server/src/routes/contacts.ts`, `contactExportSchema` in `server/src/schemas.ts`, and `ExportContactsButton` in `client/src/components/ExportContactsButton.tsx`.
