@@ -49,6 +49,31 @@ describe("contacts API", () => {
     expect((await request(app).get("/api/contacts").set(auth())).body.total).toBe(0);
   });
 
+  it("keeps the existing type when a partial update only sends the name", async () => {
+    const created = await request(app)
+      .post("/api/contacts")
+      .set(auth())
+      .send({ name: "Cleo Marigold", type: "professional" });
+    expect(created.status).toBe(201);
+    expect(created.body.type).toBe("professional");
+
+    const updated = await request(app)
+      .put(`/api/contacts/${created.body._id}`)
+      .set(auth())
+      .send({ name: "Cleo M." });
+    expect(updated.status).toBe(200);
+    expect(updated.body.name).toBe("Cleo M.");
+    expect(updated.body.type).toBe("professional");
+
+    const changed = await request(app)
+      .put(`/api/contacts/${created.body._id}`)
+      .set(auth())
+      .send({ type: "personal" });
+    expect(changed.status).toBe(200);
+    expect(changed.body.type).toBe("personal");
+    expect(changed.body.name).toBe("Cleo M.");
+  });
+
   it("defaults type to personal and accepts an empty email", async () => {
     const res = await request(app).post("/api/contacts").set(auth()).send({ name: "Bram", email: "" });
     expect(res.status).toBe(201);

@@ -32,7 +32,13 @@ export const contactSchema = z.object({
   type: z.enum(CONTACT_TYPES).default("personal"),
 });
 
-export const contactUpdateSchema = contactSchema.partial();
+/**
+ * Partial update: every field is optional and nothing has a default. `contactSchema.partial()` would keep the
+ * "personal" default on `type`, so a `{ name }`-only update would silently reset a professional contact.
+ */
+export const contactUpdateSchema = contactSchema.partial().extend({
+  type: z.enum(CONTACT_TYPES).optional(),
+});
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
