@@ -163,3 +163,43 @@ label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; c
   .nav { padding: 0.75rem 1rem; }
   .container { padding: 0 1rem; }
 }
+
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+
+  .nav,
+  form.panel,
+  .list-toolbar,
+  .actions,
+  .btn-copy,
+  .load-more,
+  .print-btn {
+    display: none !important;
+  }
+
+  .container {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .grid {
+    display: block;
+  }
+
+  .list {
+    margin-top: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    background: white !important;
+    color: black !important;
+    border-color: silver !important;
+  }
+}

@@ -78,6 +78,9 @@ export function Home() {
                 {countLabel}
               </p>
             )}
+            <button type="button" className="btn btn-ghost print-btn" onClick={() => window.print()}>
+              Print
+            </button>
             <ExportContactsButton />
             <ImportContactsButton
               onImported={(created) => {
