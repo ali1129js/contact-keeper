@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ContactFilter, filterContacts } from "../components/ContactFilter";
 import { ExportContactsButton } from "../components/ExportContactsButton";
+import { ImportContactsButton } from "../components/ImportContactsButton";
 import { ContactForm } from "../components/ContactForm";
 import { ContactItem } from "../components/ContactItem";
 import { api } from "../lib/api";
@@ -78,6 +79,12 @@ export function Home() {
               </p>
             )}
             <ExportContactsButton />
+            <ImportContactsButton
+              onImported={(created) => {
+                setContacts((cs) => [...created.slice().reverse(), ...cs]);
+                setTotal((n) => n + created.length);
+              }}
+            />
           </div>
         </div>
         {loading ? (
