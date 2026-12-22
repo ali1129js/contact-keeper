@@ -94,4 +94,19 @@ describe("ContactItem", () => {
     rerender(<ContactItem contact={{ ...contact, email: undefined, phone: undefined }} onEdit={vi.fn()} onDelete={vi.fn()} />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
+  it("copies the full contact as plain text and announces polite Copied status", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Copy contact Ada Quill" }));
+    expect(writeText).toHaveBeenCalledWith(
+      "Name: Ada Quill\nEmail: ada@example.com\nPhone: 555-0101\nType: professional"
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Copied");
+  });
 });

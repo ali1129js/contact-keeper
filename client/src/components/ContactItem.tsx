@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Contact } from "../lib/types";
 import { mailtoHref, telHref } from "../lib/contactLinks";
+import { formatContactText } from "../lib/contactText";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 interface Props {
@@ -53,8 +54,19 @@ function ContactField({
 export function ContactItem({ contact, onEdit, onDelete }: Props) {
   const { name, email, phone, type } = contact;
   const [confirming, setConfirming] = useState(false);
+  const [copiedContact, setCopiedContact] = useState(false);
   const mail = email?.trim() ? mailtoHref(email) : null;
   const tel = phone?.trim() ? telHref(phone) : null;
+
+  async function copyContact() {
+    try {
+      await navigator.clipboard.writeText(formatContactText(contact));
+      setCopiedContact(true);
+      window.setTimeout(() => setCopiedContact(false), 2000);
+    } catch {
+      setCopiedContact(false);
+    }
+  }
 
   return (
     <article className="card" aria-label={name}>
@@ -71,12 +83,23 @@ export function ContactItem({ contact, onEdit, onDelete }: Props) {
         ) : null}
       </ul>
       <div className="actions">
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => void copyContact()}
+          aria-label={`Copy contact ${name}`}
+        >
+          {copiedContact ? "Copied" : "Copy"}
+        </button>
         <button type="button" className="btn btn-ghost" onClick={() => onEdit(contact)}>
           Edit
         </button>
         <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>
           Delete
         </button>
+        <span className="sr-only" role="status" aria-live="polite">
+          {copiedContact ? "Copied" : ""}
+        </span>
       </div>
       {confirming ? (
         <ConfirmDialog
