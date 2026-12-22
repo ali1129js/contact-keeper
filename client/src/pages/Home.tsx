@@ -81,7 +81,7 @@ export function Home() {
             <button type="button" className="btn btn-ghost print-btn" onClick={() => window.print()}>
               Print
             </button>
-            <ExportContactsButton />
+            <ExportContactsButton visibleContacts={visible} />
             <ImportContactsButton
               onImported={(created) => {
                 setContacts((cs) => [...created.slice().reverse(), ...cs]);

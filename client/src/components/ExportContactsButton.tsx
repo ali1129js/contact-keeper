@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { api } from "../lib/api";
+import { formatContactsMarkdown, type MarkdownContact } from "../lib/contactsMarkdown";
 import { downloadJson } from "../lib/downloadJson";
 import { downloadCsv, formatContactsCsv } from "../lib/exportContactsCsv";
 
 export const EXPORT_FILENAME = "contact-keeper-export.json";
 export const EXPORT_CSV_FILENAME = "contact-keeper-export.csv";
 
-export function ExportContactsButton() {
+interface Props {
+  visibleContacts?: readonly MarkdownContact[];
+}
+
+export function ExportContactsButton({ visibleContacts }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
 
   async function onExportJson() {
     if (busy) return;
@@ -38,6 +44,18 @@ export function ExportContactsButton() {
     }
   }
 
+  async function onCopyMarkdown() {
+    if (!visibleContacts || visibleContacts.length === 0) return;
+    setError(null);
+    try {
+      await navigator.clipboard.writeText(formatContactsMarkdown(visibleContacts));
+      setCopyStatus("Copied visible contacts as Markdown");
+      window.setTimeout(() => setCopyStatus(""), 2000);
+    } catch {
+      setCopyStatus("Copy failed");
+    }
+  }
+
   return (
     <div className="export-contacts">
       <button type="button" className="btn btn-ghost" onClick={onExportJson} disabled={busy}>
@@ -46,6 +64,19 @@ export function ExportContactsButton() {
       <button type="button" className="btn btn-ghost" onClick={onExportCsv} disabled={busy}>
         {busy ? "Exporting..." : "Export CSV"}
       </button>
+      {visibleContacts !== undefined && (
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => void onCopyMarkdown()}
+          disabled={visibleContacts.length === 0}
+        >
+          {copyStatus === "Copied visible contacts as Markdown" ? "Copied" : "Copy as Markdown"}
+        </button>
+      )}
+      <span className="sr-only" role="status" aria-live="polite">
+        {copyStatus}
+      </span>
       {error && (
         <p className="field-error" role="alert">
           {error}

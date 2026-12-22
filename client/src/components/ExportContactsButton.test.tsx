@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ExportContactsButton } from "./ExportContactsButton";
@@ -40,5 +40,34 @@ describe("ExportContactsButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "Export JSON" }));
     expect(downloadJson).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("Not allowed");
+  });
+});
+
+describe("Copy as Markdown", () => {
+  it("copies visible contacts as a Markdown table and announces polite status", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const visible = [
+      { name: "Ada | Ops", email: "ada@example.com", phone: "555-0100", type: "professional" as const },
+    ];
+    render(<ExportContactsButton visibleContacts={visible} />);
+
+    const btn = screen.getByRole("button", { name: "Copy as Markdown" });
+    fireEvent.click(btn);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledTimes(1);
+    });
+    expect(writeText.mock.calls[0]?.[0]).toContain("| Ada \\| Ops | ada@example.com | 555-0100 | professional |");
+    expect(screen.getByRole("status")).toHaveTextContent("Copied visible contacts as Markdown");
+  });
+
+  it("disables Copy as Markdown when no contacts are visible", () => {
+    render(<ExportContactsButton visibleContacts={[]} />);
+    expect(screen.getByRole("button", { name: "Copy as Markdown" })).toBeDisabled();
   });
 });
