@@ -7,6 +7,7 @@ import { ContactItem } from "../components/ContactItem";
 import { ShortcutsHelpDialog } from "../components/ShortcutsHelpDialog";
 import { resolveShortcut } from "../lib/shortcuts";
 import { api } from "../lib/api";
+import { TYPE_FILTERS, TYPE_FILTER_LABELS, filterByType, type TypeFilter } from "../lib/contactTypeFilter";
 import type { Contact, ContactInput } from "../lib/types";
 
 /** Small enough that the six-contact demo seed needs a second page. */
@@ -19,6 +20,7 @@ export function Home() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [editing, setEditing] = useState<Contact | null>(null);
   const [query, setQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [helpOpen, setHelpOpen] = useState(false);
   const filterRef = useRef<HTMLInputElement>(null);
 
@@ -63,7 +65,11 @@ export function Home() {
     return () => window.removeEventListener("keydown", onKey);
   }, [helpOpen]);
 
-  const visible = useMemo(() => filterContacts(contacts, query), [contacts, query]);
+  const visible = useMemo(
+    () => filterByType(filterContacts(contacts, query), typeFilter),
+    [contacts, query, typeFilter],
+  );
+  const filterActive = query.trim() !== "" || typeFilter !== "all";
   const hasMore = contacts.length < total;
 
   async function loadMore() {
@@ -97,7 +103,7 @@ export function Home() {
     if (editing?._id === id) setEditing(null);
   }
 
-  const countLabel = query.trim()
+  const countLabel = filterActive
     ? `${visible.length} match${visible.length === 1 ? "" : "es"} in ${contacts.length} loaded (${total} total)`
     : `${contacts.length} of ${total} contact${total === 1 ? "" : "s"}`;
 
@@ -106,7 +112,21 @@ export function Home() {
       <ContactForm editing={editing} onSubmit={save} onCancel={() => setEditing(null)} />
       <section>
         <div className="list-toolbar">
-          <ContactFilter ref={filterRef} value={query} onChange={setQuery} />
+          <div className="list-filter-row">
+            <ContactFilter ref={filterRef} value={query} onChange={setQuery} />
+            <select
+              className="input type-filter"
+              aria-label="Filter by type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}
+            >
+              {TYPE_FILTERS.map((t) => (
+                <option key={t} value={t}>
+                  {TYPE_FILTER_LABELS[t]}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="list-toolbar-meta">
             {!loading && (
               <p className="muted list-count" aria-live="polite">
