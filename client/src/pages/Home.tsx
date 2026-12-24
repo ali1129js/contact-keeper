@@ -13,11 +13,15 @@ import type { Contact, ContactInput } from "../lib/types";
 /** Small enough that the six-contact demo seed needs a second page. */
 export const CONTACT_PAGE_SIZE = 5;
 
+/** CK-21: largest page the server allows (MAX_CONTACT_LIMIT), used by Load all. */
+export const LOAD_ALL_PAGE_SIZE = 100;
+
 export function Home() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadingAll, setLoadingAll] = useState(false);
   const [editing, setEditing] = useState<Contact | null>(null);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
@@ -88,6 +92,36 @@ export function Home() {
       setTotal(page.total);
     } finally {
       setLoadingMore(false);
+    }
+  }
+
+  // CK-21: fetch every remaining contact in pages of at most 100, appending without duplicates.
+  async function loadAll() {
+    if (loadingAll || loadingMore || !hasMore) return;
+    setLoadingAll(true);
+    try {
+      let offset = contacts.length;
+      let knownTotal = total;
+      const fetched: Contact[] = [];
+      while (offset < knownTotal) {
+        const page = await api.listContacts({ limit: LOAD_ALL_PAGE_SIZE, offset });
+        knownTotal = page.total;
+        if (page.contacts.length === 0) break;
+        fetched.push(...page.contacts);
+        offset += page.contacts.length;
+      }
+      setContacts((cs) => {
+        const seen = new Set(cs.map((c) => c._id));
+        const extra = fetched.filter((c) => {
+          if (seen.has(c._id)) return false;
+          seen.add(c._id);
+          return true;
+        });
+        return [...cs, ...extra];
+      });
+      setTotal(knownTotal);
+    } finally {
+      setLoadingAll(false);
     }
   }
 
@@ -178,9 +212,24 @@ export function Home() {
           </div>
         )}
         {!loading && hasMore ? (
-          <button type="button" className="btn btn-ghost load-more" onClick={loadMore} disabled={loadingMore}>
-            {loadingMore ? "Loading..." : `Load more (${total - contacts.length} remaining)`}
-          </button>
+          <div className="load-more-row">
+            <button
+              type="button"
+              className="btn btn-ghost load-more"
+              onClick={loadMore}
+              disabled={loadingMore || loadingAll}
+            >
+              {loadingMore ? "Loading..." : `Load more (${total - contacts.length} remaining)`}
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost load-all"
+              onClick={loadAll}
+              disabled={loadingMore || loadingAll}
+            >
+              {loadingAll ? "Loading..." : `Load all (${total - contacts.length} remaining)`}
+            </button>
+          </div>
         ) : null}
       </section>
       {helpOpen ? <ShortcutsHelpDialog onClose={closeHelp} /> : null}
