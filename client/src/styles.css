@@ -154,6 +154,10 @@ label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; c
 .dialog-title { margin: 0; font-size: 1.1rem; }
 .dialog-body { margin: 0; color: var(--muted); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.shortcut-list { margin: 0; display: grid; gap: 0.45rem; }
+.shortcut-row { display: grid; grid-template-columns: 3rem 1fr; align-items: center; gap: 0.6rem; }
+.shortcut-row dd { margin: 0; }
+.shortcut-row kbd { display: inline-block; min-width: 1.6rem; text-align: center; padding: 0.1rem 0.4rem; border: 1px solid var(--line); border-radius: 6px; font-family: inherit; font-size: 0.85rem; }
 
 .nav { flex-wrap: wrap; gap: 0.75rem; }
 .nav-links { flex-wrap: wrap; }

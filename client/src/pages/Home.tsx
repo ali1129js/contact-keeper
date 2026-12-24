@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ContactFilter, filterContacts } from "../components/ContactFilter";
 import { ExportContactsButton } from "../components/ExportContactsButton";
 import { ImportContactsButton } from "../components/ImportContactsButton";
 import { ContactForm } from "../components/ContactForm";
 import { ContactItem } from "../components/ContactItem";
+import { ShortcutsHelpDialog } from "../components/ShortcutsHelpDialog";
+import { resolveShortcut } from "../lib/shortcuts";
 import { api } from "../lib/api";
 import type { Contact, ContactInput } from "../lib/types";
 
@@ -17,6 +19,8 @@ export function Home() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [editing, setEditing] = useState<Contact | null>(null);
   const [query, setQuery] = useState("");
+  const [helpOpen, setHelpOpen] = useState(false);
+  const filterRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api
@@ -27,6 +31,37 @@ export function Home() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+
+  // CK-17 keyboard shortcuts: ? help, / filter, n new contact.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const action = resolveShortcut(event, event.target);
+      if (!action) return;
+      const dialogOpen = document.querySelector('[role="dialog"]') !== null;
+      if (helpOpen) {
+        // While the help is open, ? closes it again; other shortcuts wait.
+        if (action === "help") {
+          event.preventDefault();
+          setHelpOpen(false);
+        }
+        return;
+      }
+      // Leave keys alone while the delete confirmation or import preview is open.
+      if (dialogOpen) return;
+      event.preventDefault();
+      if (action === "help") setHelpOpen(true);
+      else if (action === "filter") filterRef.current?.focus();
+      else if (action === "new") {
+        setEditing(null);
+        document.getElementById("contact-name")?.focus();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [helpOpen]);
 
   const visible = useMemo(() => filterContacts(contacts, query), [contacts, query]);
   const hasMore = contacts.length < total;
@@ -71,7 +106,7 @@ export function Home() {
       <ContactForm editing={editing} onSubmit={save} onCancel={() => setEditing(null)} />
       <section>
         <div className="list-toolbar">
-          <ContactFilter value={query} onChange={setQuery} />
+          <ContactFilter ref={filterRef} value={query} onChange={setQuery} />
           <div className="list-toolbar-meta">
             {!loading && (
               <p className="muted list-count" aria-live="polite">
@@ -80,6 +115,15 @@ export function Home() {
             )}
             <button type="button" className="btn btn-ghost print-btn" onClick={() => window.print()}>
               Print
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost shortcuts-btn"
+              onClick={() => setHelpOpen(true)}
+              aria-haspopup="dialog"
+              title="Keyboard shortcuts (?)"
+            >
+              Shortcuts
             </button>
             <ExportContactsButton visibleContacts={visible} />
             <ImportContactsButton
@@ -107,6 +151,7 @@ export function Home() {
           </button>
         ) : null}
       </section>
+      {helpOpen ? <ShortcutsHelpDialog onClose={closeHelp} /> : null}
     </div>
   );
 }

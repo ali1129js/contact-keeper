@@ -45,7 +45,7 @@ export function ContactForm({ editing, onSubmit, onCancel }: Props) {
       )}
       <label>
         Name
-        <input className="input" value={form.name} onChange={(e) => set("name", e.target.value)} />
+        <input id="contact-name" className="input" value={form.name} onChange={(e) => set("name", e.target.value)} />
       </label>
       <label>
         Email
