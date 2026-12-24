@@ -70,6 +70,13 @@ export function Home() {
     [contacts, query, typeFilter],
   );
   const filterActive = query.trim() !== "" || typeFilter !== "all";
+
+  // CK-20: reset both filters and put focus back in the text filter.
+  function clearFilters() {
+    setQuery("");
+    setTypeFilter("all");
+    filterRef.current?.focus();
+  }
   const hasMore = contacts.length < total;
 
   async function loadMore() {
@@ -126,6 +133,11 @@ export function Home() {
                 </option>
               ))}
             </select>
+            {filterActive ? (
+              <button type="button" className="btn btn-ghost clear-filters" onClick={clearFilters}>
+                Clear filters
+              </button>
+            ) : null}
           </div>
           <div className="list-toolbar-meta">
             {!loading && (
