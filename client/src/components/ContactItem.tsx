@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Contact } from "../lib/types";
 import { mailtoHref, telHref } from "../lib/contactLinks";
 import { formatContactText } from "../lib/contactText";
+import { downloadContactVCard } from "../lib/contactVCard";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 interface Props {
@@ -55,17 +56,26 @@ export function ContactItem({ contact, onEdit, onDelete }: Props) {
   const { name, email, phone, type } = contact;
   const [confirming, setConfirming] = useState(false);
   const [copiedContact, setCopiedContact] = useState(false);
+  // CK-22: confirmation of the vCard download, announced in the same polite status.
+  const [vCardDownloaded, setVCardDownloaded] = useState(false);
   const mail = email?.trim() ? mailtoHref(email) : null;
   const tel = phone?.trim() ? telHref(phone) : null;
 
   async function copyContact() {
     try {
       await navigator.clipboard.writeText(formatContactText(contact));
+      setVCardDownloaded(false);
       setCopiedContact(true);
       window.setTimeout(() => setCopiedContact(false), 2000);
     } catch {
       setCopiedContact(false);
     }
+  }
+
+  function downloadVCard() {
+    downloadContactVCard(contact);
+    setCopiedContact(false);
+    setVCardDownloaded(true);
   }
 
   return (
@@ -91,6 +101,14 @@ export function ContactItem({ contact, onEdit, onDelete }: Props) {
         >
           {copiedContact ? "Copied" : "Copy"}
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={downloadVCard}
+          aria-label={`Download ${name} as vCard`}
+        >
+          vCard
+        </button>
         <button type="button" className="btn btn-ghost" onClick={() => onEdit(contact)}>
           Edit
         </button>
@@ -98,7 +116,7 @@ export function ContactItem({ contact, onEdit, onDelete }: Props) {
           Delete
         </button>
         <span className="sr-only" role="status" aria-live="polite">
-          {copiedContact ? "Copied" : ""}
+          {copiedContact ? "Copied" : vCardDownloaded ? `Downloaded ${name} as vCard` : ""}
         </span>
       </div>
       {confirming ? (
