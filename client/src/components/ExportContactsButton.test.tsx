@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExportContactsButton } from "./ExportContactsButton";
 import { api } from "../lib/api";
 import { downloadJson } from "../lib/downloadJson";
@@ -69,5 +69,56 @@ describe("Copy as Markdown", () => {
   it("disables Copy as Markdown when no contacts are visible", () => {
     render(<ExportContactsButton visibleContacts={[]} />);
     expect(screen.getByRole("button", { name: "Copy as Markdown" })).toBeDisabled();
+  });
+});
+
+describe("Download .md (CK-19)", () => {
+  function stubDownload() {
+    const click = vi.fn();
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn(() => "blob:visible-md"),
+      revokeObjectURL: vi.fn(),
+    });
+    const create = document.createElement.bind(document);
+    const created: HTMLAnchorElement[] = [];
+    vi.spyOn(document, "createElement").mockImplementation((tag: string) => {
+      const el = create(tag);
+      if (tag === "a") {
+        el.click = click;
+        created.push(el as HTMLAnchorElement);
+      }
+      return el;
+    });
+    return { click, created };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("sits next to Copy as Markdown and downloads the visible contacts as contact-keeper-visible.md", async () => {
+    const { click, created } = stubDownload();
+    const visible = [
+      { name: "Ada | Ops", email: "ada@example.com", phone: "555-0100", type: "professional" as const },
+    ];
+    render(<ExportContactsButton visibleContacts={visible} />);
+
+    const copy = screen.getByRole("button", { name: "Copy as Markdown" });
+    const download = screen.getByRole("button", { name: "Download .md" });
+    expect(copy.nextElementSibling).toBe(download);
+
+    fireEvent.click(download);
+
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(created[0]?.download).toBe("contact-keeper-visible.md");
+    const blob = vi.mocked(URL.createObjectURL).mock.calls[0]?.[0] as Blob;
+    expect(await blob.text()).toContain("| Ada \\| Ops | ada@example.com | 555-0100 | professional |");
+    expect(screen.getByRole("status")).toHaveTextContent("Downloaded visible contacts as Markdown");
+  });
+
+  it("is disabled when no contacts are shown", () => {
+    render(<ExportContactsButton visibleContacts={[]} />);
+    expect(screen.getByRole("button", { name: "Download .md" })).toBeDisabled();
   });
 });

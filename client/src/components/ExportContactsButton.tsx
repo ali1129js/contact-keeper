@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { api } from "../lib/api";
-import { formatContactsMarkdown, type MarkdownContact } from "../lib/contactsMarkdown";
+import {
+  downloadContactsMarkdown,
+  formatContactsMarkdown,
+  type MarkdownContact,
+} from "../lib/contactsMarkdown";
 import { downloadJson } from "../lib/downloadJson";
 import { downloadCsv, formatContactsCsv } from "../lib/exportContactsCsv";
 
@@ -56,6 +60,14 @@ export function ExportContactsButton({ visibleContacts }: Props) {
     }
   }
 
+  function onDownloadMarkdown() {
+    if (!visibleContacts || visibleContacts.length === 0) return;
+    setError(null);
+    downloadContactsMarkdown(visibleContacts);
+    setCopyStatus("Downloaded visible contacts as Markdown");
+    window.setTimeout(() => setCopyStatus(""), 2000);
+  }
+
   return (
     <div className="export-contacts">
       <button type="button" className="btn btn-ghost" onClick={onExportJson} disabled={busy}>
@@ -72,6 +84,16 @@ export function ExportContactsButton({ visibleContacts }: Props) {
           disabled={visibleContacts.length === 0}
         >
           {copyStatus === "Copied visible contacts as Markdown" ? "Copied" : "Copy as Markdown"}
+        </button>
+      )}
+      {visibleContacts !== undefined && (
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={onDownloadMarkdown}
+          disabled={visibleContacts.length === 0}
+        >
+          Download .md
         </button>
       )}
       <span className="sr-only" role="status" aria-live="polite">
