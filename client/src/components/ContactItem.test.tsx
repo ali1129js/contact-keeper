@@ -7,7 +7,7 @@ const contact = { _id: "1", name: "Ada Quill", email: "ada@example.com", phone: 
 
 describe("ContactItem", () => {
   it("renders contact details and type badge", () => {
-    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Ada Quill" })).toBeInTheDocument();
     expect(screen.getByText(/ada@example.com/)).toBeInTheDocument();
     expect(screen.getByText("professional")).toHaveClass("badge-professional");
@@ -15,7 +15,7 @@ describe("ContactItem", () => {
 
   it("calls the edit handler from the card", async () => {
     const onEdit = vi.fn();
-    render(<ContactItem contact={contact} onEdit={onEdit} onDelete={vi.fn()} />);
+    render(<ContactItem contact={contact} onEdit={onEdit} onDelete={vi.fn()} onDuplicate={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(onEdit).toHaveBeenCalledWith(contact);
   });
@@ -23,7 +23,7 @@ describe("ContactItem", () => {
   it("asks for confirmation before deleting, with Cancel focused first", async () => {
     const onDelete = vi.fn();
     const user = userEvent.setup();
-    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={onDelete} />);
+    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={onDelete} onDuplicate={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Delete" }));
     const dialog = screen.getByRole("dialog", { name: "Delete contact?" });
     expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
@@ -38,7 +38,7 @@ describe("ContactItem", () => {
   it("does not delete when Cancel, Escape, or the backdrop is used", async () => {
     const onDelete = vi.fn();
     const user = userEvent.setup();
-    const { rerender } = render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={onDelete} />);
+    const { rerender } = render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={onDelete} onDuplicate={vi.fn()} />);
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -50,7 +50,7 @@ describe("ContactItem", () => {
     expect(onDelete).not.toHaveBeenCalled();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-    rerender(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={onDelete} />);
+    rerender(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={onDelete} onDuplicate={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByTestId("dialog-backdrop"));
     expect(onDelete).not.toHaveBeenCalled();
@@ -64,7 +64,7 @@ describe("ContactItem", () => {
       configurable: true,
       value: { writeText },
     });
-    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} />);
 
     expect(screen.getByRole("link", { name: "ada@example.com" })).toHaveAttribute("href", "mailto:ada@example.com");
     expect(screen.getByRole("link", { name: "555-0101" })).toHaveAttribute("href", "tel:5550101");
@@ -80,7 +80,7 @@ describe("ContactItem", () => {
       <ContactItem
         contact={{ ...contact, email: "not-an-email", phone: "call me" }}
         onEdit={vi.fn()}
-        onDelete={vi.fn()}
+        onDelete={vi.fn()} onDuplicate={vi.fn()}
       />,
     );
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
@@ -88,10 +88,10 @@ describe("ContactItem", () => {
     expect(screen.getByText(/call me/)).toBeInTheDocument();
 
     const { rerender } = render(
-      <ContactItem contact={{ ...contact, email: "", phone: "" }} onEdit={vi.fn()} onDelete={vi.fn()} />,
+      <ContactItem contact={{ ...contact, email: "", phone: "" }} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} />,
     );
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    rerender(<ContactItem contact={{ ...contact, email: undefined, phone: undefined }} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    rerender(<ContactItem contact={{ ...contact, email: undefined, phone: undefined }} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} />);
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
   it("copies the full contact as plain text and announces polite Copied status", async () => {
@@ -101,7 +101,7 @@ describe("ContactItem", () => {
       value: { writeText },
       configurable: true,
     });
-    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} />);
 
     await user.click(screen.getByRole("button", { name: "Copy contact Ada Quill" }));
     expect(writeText).toHaveBeenCalledWith(

@@ -1,22 +1,40 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Contact, ContactInput } from "../lib/types";
 
 const EMPTY: ContactInput = { name: "", email: "", phone: "", type: "personal" };
 
+/** CK-23: values copied from an existing contact into the add form. A new nonce refills and refocuses. */
+export interface ContactPrefill {
+  values: ContactInput;
+  nonce: number;
+}
+
 interface Props {
   editing: Contact | null;
+  prefill?: ContactPrefill | null;
   onSubmit: (data: ContactInput) => Promise<void>;
   onCancel: () => void;
 }
 
-export function ContactForm({ editing, onSubmit, onCancel }: Props) {
+export function ContactForm({ editing, prefill = null, onSubmit, onCancel }: Props) {
   const [form, setForm] = useState<ContactInput>(EMPTY);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    setForm(editing ? { name: editing.name, email: editing.email ?? "", phone: editing.phone ?? "", type: editing.type } : EMPTY);
+    if (editing) {
+      setForm({ name: editing.name, email: editing.email ?? "", phone: editing.phone ?? "", type: editing.type });
+    } else if (prefill) {
+      setForm(prefill.values);
+    } else {
+      setForm(EMPTY);
+    }
     setError(null);
-  }, [editing]);
+  }, [editing, prefill]);
+
+  const nameRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!editing && prefill) nameRef.current?.focus();
+  }, [editing, prefill]);
 
   const set = <K extends keyof ContactInput>(key: K, value: ContactInput[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -45,7 +63,7 @@ export function ContactForm({ editing, onSubmit, onCancel }: Props) {
       )}
       <label>
         Name
-        <input id="contact-name" className="input" value={form.name} onChange={(e) => set("name", e.target.value)} />
+        <input ref={nameRef} id="contact-name" className="input" value={form.name} onChange={(e) => set("name", e.target.value)} />
       </label>
       <label>
         Email

@@ -9,6 +9,7 @@ interface Props {
   contact: Contact;
   onEdit: (c: Contact) => void;
   onDelete: (id: string) => void;
+  onDuplicate: (c: Contact) => void;
 }
 
 function CopyButton({ value, label }: { value: string; label: string }) {
@@ -52,7 +53,7 @@ function ContactField({
   );
 }
 
-export function ContactItem({ contact, onEdit, onDelete }: Props) {
+export function ContactItem({ contact, onEdit, onDelete, onDuplicate }: Props) {
   const { name, email, phone, type } = contact;
   const [confirming, setConfirming] = useState(false);
   const [copiedContact, setCopiedContact] = useState(false);
@@ -108,6 +109,14 @@ export function ContactItem({ contact, onEdit, onDelete }: Props) {
           aria-label={`Download ${name} as vCard`}
         >
           vCard
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost"
+          onClick={() => onDuplicate(contact)}
+          aria-label={`Duplicate ${name}`}
+        >
+          Duplicate
         </button>
         <button type="button" className="btn btn-ghost" onClick={() => onEdit(contact)}>
           Edit

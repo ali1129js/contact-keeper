@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ContactFilter, filterContacts } from "../components/ContactFilter";
 import { ExportContactsButton } from "../components/ExportContactsButton";
 import { ImportContactsButton } from "../components/ImportContactsButton";
-import { ContactForm } from "../components/ContactForm";
+import { ContactForm, type ContactPrefill } from "../components/ContactForm";
 import { ContactItem } from "../components/ContactItem";
 import { ShortcutsHelpDialog } from "../components/ShortcutsHelpDialog";
 import { resolveShortcut } from "../lib/shortcuts";
@@ -23,6 +23,8 @@ export function Home() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadingAll, setLoadingAll] = useState(false);
   const [editing, setEditing] = useState<Contact | null>(null);
+  const [prefill, setPrefill] = useState<ContactPrefill | null>(null);
+  const prefillNonce = useRef(0);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -62,6 +64,7 @@ export function Home() {
       else if (action === "filter") filterRef.current?.focus();
       else if (action === "new") {
         setEditing(null);
+        setPrefill(null);
         document.getElementById("contact-name")?.focus();
       }
     }
@@ -125,6 +128,26 @@ export function Home() {
     }
   }
 
+  // CK-23: copy a contact into the add form (never edit mode) so a similar contact is quick to add.
+  function duplicate(contact: Contact) {
+    prefillNonce.current += 1;
+    setEditing(null);
+    setPrefill({
+      values: {
+        name: contact.name,
+        email: contact.email ?? "",
+        phone: contact.phone ?? "",
+        type: contact.type,
+      },
+      nonce: prefillNonce.current,
+    });
+  }
+
+  function startEdit(contact: Contact) {
+    setPrefill(null);
+    setEditing(contact);
+  }
+
   async function save(data: ContactInput) {
     if (editing) {
       const updated = await api.updateContact(editing._id, data);
@@ -134,6 +157,7 @@ export function Home() {
       const created = await api.createContact(data);
       setContacts((cs) => [created, ...cs]);
       setTotal((n) => n + 1);
+      setPrefill(null);
     }
   }
 
@@ -150,7 +174,15 @@ export function Home() {
 
   return (
     <div className="grid">
-      <ContactForm editing={editing} onSubmit={save} onCancel={() => setEditing(null)} />
+      <ContactForm
+        editing={editing}
+        prefill={prefill}
+        onSubmit={save}
+        onCancel={() => {
+          setEditing(null);
+          setPrefill(null);
+        }}
+      />
       <section>
         <div className="list-toolbar">
           <div className="list-filter-row">
@@ -207,7 +239,7 @@ export function Home() {
         ) : (
           <div className="list">
             {visible.map((c) => (
-              <ContactItem key={c._id} contact={c} onEdit={setEditing} onDelete={remove} />
+              <ContactItem key={c._id} contact={c} onEdit={startEdit} onDelete={remove} onDuplicate={duplicate} />
             ))}
           </div>
         )}

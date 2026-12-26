@@ -42,7 +42,7 @@ describe("ContactItem vCard button (CK-22)", () => {
   it("sits after Copy and saves {name-slug}.vcf, announcing it politely", async () => {
     const { parts, types, names, revoke } = captureDownload();
     const user = userEvent.setup();
-    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} />);
     const copy = screen.getByRole("button", { name: "Copy contact Ada Quill" });
     const btn = screen.getByRole("button", { name: "Download Ada Quill as vCard" });
     expect(btn).toHaveTextContent("vCard");
@@ -62,7 +62,7 @@ describe("ContactItem vCard button (CK-22)", () => {
   it("keeps the single status region and the Copy announcement", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} />);
+    render(<ContactItem contact={contact} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} />);
     await userEvent.click(screen.getByRole("button", { name: "Copy contact Ada Quill" }));
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status")).toHaveTextContent("Copied");

@@ -54,7 +54,7 @@ describe("CK-13 vitest-axe accessibility", () => {
 
   it("ContactItem has no axe violations", async () => {
     const { container } = render(
-      <ContactItem contact={sampleContact} onEdit={vi.fn()} onDelete={vi.fn()} />,
+      <ContactItem contact={sampleContact} onEdit={vi.fn()} onDelete={vi.fn()} onDuplicate={vi.fn()} />,
     );
     const results = await axe(container, AXE_OPTIONS);
     expect(results.violations).toEqual([]);
