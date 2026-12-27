@@ -10,6 +10,7 @@ interface Props {
   onEdit: (c: Contact) => void;
   onDelete: (id: string) => void;
   onDuplicate: (c: Contact) => void;
+  editButtonRef?: (button: HTMLButtonElement | null) => void;
 }
 
 function CopyButton({ value, label }: { value: string; label: string }) {
@@ -53,7 +54,7 @@ function ContactField({
   );
 }
 
-export function ContactItem({ contact, onEdit, onDelete, onDuplicate }: Props) {
+export function ContactItem({ contact, onEdit, onDelete, onDuplicate, editButtonRef }: Props) {
   const { name, email, phone, type } = contact;
   const [confirming, setConfirming] = useState(false);
   const [copiedContact, setCopiedContact] = useState(false);
@@ -118,7 +119,7 @@ export function ContactItem({ contact, onEdit, onDelete, onDuplicate }: Props) {
         >
           Duplicate
         </button>
-        <button type="button" className="btn btn-ghost" onClick={() => onEdit(contact)}>
+        <button ref={editButtonRef} type="button" className="btn btn-ghost" onClick={() => onEdit(contact)}>
           Edit
         </button>
         <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)}>

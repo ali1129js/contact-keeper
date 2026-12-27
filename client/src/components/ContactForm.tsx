@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Contact, ContactInput } from "../lib/types";
 
 const EMPTY: ContactInput = { name: "", email: "", phone: "", type: "personal" };
@@ -14,9 +14,10 @@ interface Props {
   prefill?: ContactPrefill | null;
   onSubmit: (data: ContactInput) => Promise<void>;
   onCancel: () => void;
+  onEscapeCancel?: () => void;
 }
 
-export function ContactForm({ editing, prefill = null, onSubmit, onCancel }: Props) {
+export function ContactForm({ editing, prefill = null, onSubmit, onCancel, onEscapeCancel }: Props) {
   const [form, setForm] = useState<ContactInput>(EMPTY);
   const [error, setError] = useState<string | null>(null);
 
@@ -53,8 +54,19 @@ export function ContactForm({ editing, prefill = null, onSubmit, onCancel }: Pro
     }
   }
 
+  // CK-24: Escape inside the form discards an edit; open dialogs get the key first.
+  function handleKeyDown(e: KeyboardEvent<HTMLFormElement>) {
+    if (e.key !== "Escape" || !editing) return;
+    if (e.defaultPrevented || e.nativeEvent.isComposing) return;
+    if (!e.currentTarget.contains(e.target as Node)) return;
+    if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    (onEscapeCancel ?? onCancel)();
+  }
+
   return (
-    <form className="panel" onSubmit={handleSubmit} noValidate>
+    <form className="panel" onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate>
       <h2>{editing ? "Edit contact" : "Add contact"}</h2>
       {error && (
         <p role="alert" className="alert">

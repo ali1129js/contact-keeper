@@ -29,6 +29,7 @@ export function Home() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [helpOpen, setHelpOpen] = useState(false);
   const filterRef = useRef<HTMLInputElement>(null);
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
     api
@@ -143,6 +144,14 @@ export function Home() {
     });
   }
 
+  // CK-24: cancel like the Cancel button, then return to the contact that was being edited.
+  function cancelEditWithEscape() {
+    const id = editing?._id;
+    setEditing(null);
+    setPrefill(null);
+    if (id) editButtons.current.get(id)?.focus();
+  }
+
   function startEdit(contact: Contact) {
     setPrefill(null);
     setEditing(contact);
@@ -178,6 +187,7 @@ export function Home() {
         editing={editing}
         prefill={prefill}
         onSubmit={save}
+        onEscapeCancel={cancelEditWithEscape}
         onCancel={() => {
           setEditing(null);
           setPrefill(null);
@@ -239,7 +249,17 @@ export function Home() {
         ) : (
           <div className="list">
             {visible.map((c) => (
-              <ContactItem key={c._id} contact={c} onEdit={startEdit} onDelete={remove} onDuplicate={duplicate} />
+              <ContactItem
+                key={c._id}
+                contact={c}
+                onEdit={startEdit}
+                onDelete={remove}
+                onDuplicate={duplicate}
+                editButtonRef={(button) => {
+                  if (button) editButtons.current.set(c._id, button);
+                  else editButtons.current.delete(c._id);
+                }}
+              />
             ))}
           </div>
         )}
