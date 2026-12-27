@@ -197,4 +197,88 @@ describe("contacts API", () => {
     expect(after.body.total).toBe(DEMO_CONTACTS.length);
     expect(await Contact.countDocuments()).toBe(beforeCount);
   });
+
+  describe("CK-25 clearing email or phone", () => {
+    async function create() {
+      const res = await request(app)
+        .post("/api/contacts")
+        .set(auth())
+        .send({ name: "Ada Quill", email: "ada@example.com", phone: "555-0101", type: "professional" });
+      expect(res.status).toBe(201);
+      return res.body._id as string;
+    }
+
+    it.each([
+      { patch: { email: "" }, email: false, phone: true },
+      { patch: { phone: "" }, email: true, phone: false },
+      { patch: { email: "   ", phone: "  " }, email: false, phone: false },
+      { patch: { email: "", phone: "" }, email: false, phone: false },
+    ])("removes cleared fields with $patch", async ({ patch, email, phone }) => {
+      const id = await create();
+      const res = await request(app)
+        .put("/api/contacts/" + id)
+        .set(auth())
+        .send({ ...patch, name: "Ada Updated" });
+      expect(res.status).toBe(200);
+      expect("email" in res.body).toBe(email);
+      expect("phone" in res.body).toBe(phone);
+      expect(res.body.name).toBe("Ada Updated");
+      const stored = await Contact.collection.findOne({ name: "Ada Updated" });
+      expect(stored).not.toBeNull();
+      expect(stored !== null && "email" in stored).toBe(email);
+      expect(stored !== null && "phone" in stored).toBe(phone);
+      expect(stored?.type).toBe("professional");
+      const exported = await request(app).get("/api/contacts/export").set(auth());
+      expect("email" in exported.body.contacts[0]).toBe(email);
+      expect("phone" in exported.body.contacts[0]).toBe(phone);
+    });
+
+    it("keeps omitted fields and updates non-empty values", async () => {
+      const id = await create();
+      const partial = await request(app).put("/api/contacts/" + id).set(auth()).send({ name: "Ada Quill" });
+      expect(partial.status).toBe(200);
+      expect(partial.body.email).toBe("ada@example.com");
+      expect(partial.body.phone).toBe("555-0101");
+      const empty = await request(app).put("/api/contacts/" + id).set(auth()).send({});
+      expect(empty.status).toBe(200);
+      expect(empty.body.email).toBe("ada@example.com");
+      const changed = await request(app)
+        .put("/api/contacts/" + id)
+        .set(auth())
+        .send({ email: " NEW@example.com ", phone: " 555-0202 " });
+      expect(changed.status).toBe(200);
+      expect(changed.body.email).toBe("new@example.com");
+      expect(changed.body.phone).toBe("555-0202");
+    });
+
+    it("rejects an invalid email without changing anything", async () => {
+      const id = await create();
+      const before = await Contact.findById(id).lean();
+      const res = await request(app)
+        .put("/api/contacts/" + id)
+        .set(auth())
+        .send({ email: "not-an-email", phone: "", name: "Changed" });
+      expect(res.status).toBe(400);
+      expect(await Contact.findById(id).lean()).toEqual(before);
+    });
+
+    it("does not let another user clear a contact", async () => {
+      const id = await create();
+      const other = await tokenFor("other@example.com");
+      const before = await Contact.findById(id).lean();
+      const res = await request(app)
+        .put("/api/contacts/" + id)
+        .set({ Authorization: "Bearer " + other })
+        .send({ email: "", phone: "" });
+      expect(res.status).toBe(404);
+      expect(await Contact.findById(id).lean()).toEqual(before);
+    });
+
+    it("still creates contacts without email or phone", async () => {
+      const res = await request(app).post("/api/contacts").set(auth()).send({ name: "No Details", email: "", phone: "" });
+      expect(res.status).toBe(201);
+      expect(res.body.email).toBeUndefined();
+      expect(res.body.phone).toBeUndefined();
+    });
+  });
 });

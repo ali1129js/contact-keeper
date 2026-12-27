@@ -91,7 +91,20 @@ export function contactsRouter(jwtSecret: string): Router {
       res.status(404).json({ msg: "Contact not found" });
       return;
     }
-    const contact = await Contact.findOneAndUpdate({ _id: id, user: req.userId }, { $set: req.body }, { returnDocument: "after" });
+    const set: Record<string, unknown> = { ...req.body };
+    const unset: Record<string, ""> = {};
+    for (const key of ["email", "phone"] as const) {
+      if (set[key] === null) {
+        delete set[key];
+        unset[key] = "";
+      } else if (set[key] === undefined) {
+        delete set[key];
+      }
+    }
+    const update: { $set?: Record<string, unknown>; $unset?: Record<string, ""> } = {};
+    if (Object.keys(set).length > 0) update.$set = set;
+    if (Object.keys(unset).length > 0) update.$unset = unset;
+    const contact = await Contact.findOneAndUpdate({ _id: id, user: req.userId }, update, { returnDocument: "after" });
     if (!contact) {
       res.status(404).json({ msg: "Contact not found" });
       return;

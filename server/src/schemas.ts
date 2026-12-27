@@ -36,7 +36,26 @@ export const contactSchema = z.object({
  * Partial update: every field is optional and nothing has a default. `contactSchema.partial()` would keep the
  * "personal" default on `type`, so a `{ name }`-only update would silently reset a professional contact.
  */
+/** CK-25: an empty value on update means remove the stored field (null); an omitted value keeps it. */
+const clearValue = z
+  .string()
+  .trim()
+  .length(0)
+  .transform(() => null);
+
 export const contactUpdateSchema = contactSchema.partial().extend({
+  email: z
+    .union([
+      clearValue,
+      z.string().trim().toLowerCase().email("Please include a valid email"),
+    ], { error: "Please include a valid email" })
+    .optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((v) => (v === "" ? null : v)),
   type: z.enum(CONTACT_TYPES).optional(),
 });
 
