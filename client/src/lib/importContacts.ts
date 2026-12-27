@@ -63,6 +63,10 @@ function validateRow(raw: unknown, index: number): { ok: true; contact: ContactI
     return { ok: false, reason: `Row ${index + 1}: name is required` };
   }
   const name = obj.name.trim();
+  // CK-26: match the server limits so the preview rejects rows the server would refuse.
+  if (name.length > 100) {
+    return { ok: false, reason: "Row " + String(index + 1) + ": name must be at most 100 characters" };
+  }
 
   let email: string | undefined;
   if (obj.email !== undefined && obj.email !== null && obj.email !== "") {
@@ -84,6 +88,13 @@ function validateRow(raw: unknown, index: number): { ok: true; contact: ContactI
       return { ok: false, reason: `Row ${index + 1} (${name}): phone must be a string` };
     }
     const trimmed = obj.phone.trim();
+    if (trimmed.length > 200) {
+      return {
+        ok: false,
+        reason:
+          "Row " + String(index + 1) + " (" + name + "): phone must be at most 200 characters",
+      };
+    }
     if (trimmed) phone = trimmed;
   }
 
