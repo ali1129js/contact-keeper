@@ -6,6 +6,8 @@ Originally built in 2019 as a MERN learning project, refreshed in 2026 as a stri
 
 Live app: https://contacts.ali1129.dev
 
+[![CI](https://github.com/ali1129js/contact-keeper/actions/workflows/ci.yml/badge.svg)](https://github.com/ali1129js/contact-keeper/actions/workflows/ci.yml)
+
 See [docs/LEARN.md](docs/LEARN.md) for how JWT auth, Zod validation, `npm run demo` and the JSON export work.
 
 ![Contact Keeper screenshot](docs/screenshot.png)
