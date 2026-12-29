@@ -16,12 +16,28 @@ export const CONTACT_PAGE_SIZE = 5;
 /** CK-21: largest page the server allows (MAX_CONTACT_LIMIT), used by Load all. */
 export const LOAD_ALL_PAGE_SIZE = 100;
 
+type LoadError = "initial" | "more" | "all";
+
+function appendUnique(current: Contact[], extra: Contact[]): Contact[] {
+  const seen = new Set(current.map((c) => c._id));
+  const added = extra.filter((c) => {
+    if (seen.has(c._id)) return false;
+    seen.add(c._id);
+    return true;
+  });
+  return [...current, ...added];
+}
+
 export function Home() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadingAll, setLoadingAll] = useState(false);
+  const [loadError, setLoadError] = useState<LoadError | null>(null);
+  const [retrying, setRetrying] = useState(false);
+  // Synchronous lock: a second click before React re-renders must not start another request.
+  const loadLock = useRef(false);
   const [editing, setEditing] = useState<Contact | null>(null);
   const [prefill, setPrefill] = useState<ContactPrefill | null>(null);
   const prefillNonce = useRef(0);
@@ -32,13 +48,18 @@ export function Home() {
   const editButtons = useRef(new Map<string, HTMLButtonElement>());
 
   useEffect(() => {
-    api
-      .listContacts({ limit: CONTACT_PAGE_SIZE, offset: 0 })
-      .then((page) => {
+    async function initialLoad() {
+      try {
+        const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: 0 });
         setContacts(page.contacts);
         setTotal(page.total);
-      })
-      .finally(() => setLoading(false));
+      } catch {
+        setLoadError("initial");
+      } finally {
+        setLoading(false);
+      }
+    }
+    void initialLoad();
   }, []);
 
 
@@ -88,20 +109,27 @@ export function Home() {
   const hasMore = contacts.length < total;
 
   async function loadMore() {
-    if (loadingMore || !hasMore) return;
+    if (loadLock.current || loadingMore || loadingAll || loadError === "initial") return;
+    if (!hasMore) return;
+    loadLock.current = true;
     setLoadingMore(true);
     try {
       const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: contacts.length });
-      setContacts((cs) => [...cs, ...page.contacts]);
+      setContacts((cs) => appendUnique(cs, page.contacts));
       setTotal(page.total);
+      setLoadError(null);
+    } catch {
+      setLoadError("more");
     } finally {
+      loadLock.current = false;
       setLoadingMore(false);
     }
   }
 
   // CK-21: fetch every remaining contact in pages of at most 100, appending without duplicates.
   async function loadAll() {
-    if (loadingAll || loadingMore || !hasMore) return;
+    if (loadLock.current || loadingAll || loadingMore || !hasMore || loadError === "initial") return;
+    loadLock.current = true;
     setLoadingAll(true);
     try {
       let offset = contacts.length;
@@ -114,18 +142,46 @@ export function Home() {
         fetched.push(...page.contacts);
         offset += page.contacts.length;
       }
-      setContacts((cs) => {
-        const seen = new Set(cs.map((c) => c._id));
-        const extra = fetched.filter((c) => {
-          if (seen.has(c._id)) return false;
-          seen.add(c._id);
-          return true;
-        });
-        return [...cs, ...extra];
-      });
+      setContacts((cs) => appendUnique(cs, fetched));
       setTotal(knownTotal);
+      setLoadError(null);
+    } catch {
+      setLoadError("all");
     } finally {
+      loadLock.current = false;
       setLoadingAll(false);
+    }
+  }
+
+  // CK-27: repeat the failed action; the server's error details are never shown.
+  async function retryLoad() {
+    if (!loadError || loadLock.current) return;
+    setRetrying(true);
+    try {
+      if (loadError === "initial") {
+        loadLock.current = true;
+        try {
+          const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: 0 });
+          setContacts(page.contacts);
+          setTotal(page.total);
+          setEditing((current) =>
+            current && page.contacts.some((c) => c._id === current._id) ? current : null,
+          );
+          setLoadError(null);
+        } catch {
+          setLoadError("initial");
+        } finally {
+          loadLock.current = false;
+        }
+      } else if (!hasMore) {
+        setLoadError(null);
+      } else if (loadError === "more") {
+        await loadMore();
+      } else {
+        await loadAll();
+      }
+    } finally {
+      setRetrying(false);
     }
   }
 
@@ -216,7 +272,7 @@ export function Home() {
             ) : null}
           </div>
           <div className="list-toolbar-meta">
-            {!loading && (
+            {!loading && loadError !== "initial" && (
               <p className="muted list-count" aria-live="polite">
                 {countLabel}
               </p>
@@ -242,10 +298,26 @@ export function Home() {
             />
           </div>
         </div>
+        {loadError ? (
+          <div className="alert load-error" role="alert">
+            <p>{loadError === "initial" ? "Could not load contacts." : "Could not load more contacts."}</p>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => void retryLoad()}
+              disabled={retrying || loadingMore || loadingAll}
+            >
+              {retrying ? "Retrying..." : "Retry"}
+            </button>
+          </div>
+        ) : null}
         {loading ? (
           <p className="muted">Loading contacts...</p>
         ) : visible.length === 0 ? (
-          <p className="muted">{contacts.length ? "No contacts match your filter." : "No contacts yet. Add one!"}</p>
+
+          loadError === "initial" && contacts.length === 0 ? null : (
+            <p className="muted">{contacts.length ? "No contacts match your filter." : "No contacts yet. Add one!"}</p>
+          )
         ) : (
           <div className="list">
             {visible.map((c) => (
@@ -263,21 +335,21 @@ export function Home() {
             ))}
           </div>
         )}
-        {!loading && hasMore ? (
+        {!loading && hasMore && loadError !== "initial" ? (
           <div className="load-more-row">
             <button
               type="button"
               className="btn btn-ghost load-more"
-              onClick={loadMore}
-              disabled={loadingMore || loadingAll}
+              onClick={() => void loadMore()}
+              disabled={loadingMore || loadingAll || retrying}
             >
               {loadingMore ? "Loading..." : `Load more (${total - contacts.length} remaining)`}
             </button>
             <button
               type="button"
               className="btn btn-ghost load-all"
-              onClick={loadAll}
-              disabled={loadingMore || loadingAll}
+              onClick={() => void loadAll()}
+              disabled={loadingMore || loadingAll || retrying}
             >
               {loadingAll ? "Loading..." : `Load all (${total - contacts.length} remaining)`}
             </button>
