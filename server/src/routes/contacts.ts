@@ -26,6 +26,37 @@ export function parsePage(query: { limit?: unknown; offset?: unknown }):
 }
 
 
+
+export const MAX_QUERY_LENGTH = 100;
+
+/** Escapes regular expression characters so q is matched as literal text. */
+export function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** CK-29: optional q (name, email or phone, case-insensitive literal) and type filters. */
+export function parseSearch(query: { q?: unknown; type?: unknown }):
+  | { filter: Record<string, unknown> }
+  | { error: string } {
+  const filter: Record<string, unknown> = {};
+  if (query.q !== undefined) {
+    if (typeof query.q !== "string") return { error: "q must be text" };
+    if (query.q.length > MAX_QUERY_LENGTH) return { error: "q must be at most 100 characters" };
+    const q = query.q.trim();
+    if (q !== "") {
+      const literal = new RegExp(escapeRegex(q), "i");
+      filter.$or = [{ name: literal }, { email: literal }, { phone: literal }];
+    }
+  }
+  if (query.type !== undefined && query.type !== "" && query.type !== "all") {
+    if (query.type !== "personal" && query.type !== "professional") {
+      return { error: "type must be personal or professional" };
+    }
+    filter.type = query.type;
+  }
+  return { filter };
+}
+
 export const EXPORT_FILENAME = "contact-keeper-export.json";
 
 interface ExportedContactFields {
@@ -74,7 +105,13 @@ export function contactsRouter(jwtSecret: string): Router {
       res.status(400).json({ msg: page.error });
       return;
     }
-    const filter = { user: req.userId };
+    const search = parseSearch(req.query);
+    if ("error" in search) {
+      res.status(400).json({ msg: search.error });
+      return;
+    }
+    // Always limited to the signed-in user; q and type filter before paging.
+    const filter: Record<string, unknown> = { user: req.userId, ...search.filter };
     const total = await Contact.countDocuments(filter);
     const contacts = await Contact.find(filter).sort({ createdAt: -1 }).skip(page.offset).limit(page.limit);
     res.json({ contacts, total, limit: page.limit, offset: page.offset });

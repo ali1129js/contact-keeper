@@ -47,10 +47,12 @@ export const api = {
   login: (data: { email: string; password: string }) =>
     request<{ token: string }>("/auth/login", { method: "POST", body: JSON.stringify(data) }),
   me: () => request<User>("/auth/me"),
-  listContacts: (page?: { limit?: number; offset?: number }) => {
+  listContacts: (page?: { limit?: number; offset?: number; q?: string; type?: string }) => {
     const q = new URLSearchParams();
     if (page?.limit != null) q.set("limit", String(page.limit));
     if (page?.offset != null) q.set("offset", String(page.offset));
+    if (page?.q) q.set("q", page.q);
+    if (page?.type && page.type !== "all") q.set("type", page.type);
     const suffix = q.toString() ? `?${q.toString()}` : "";
     return request<ContactPage>(`/contacts${suffix}`);
   },

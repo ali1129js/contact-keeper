@@ -12,7 +12,16 @@ const contacts: Contact[] = [
 ];
 
 async function renderHome() {
-  vi.spyOn(api, "listContacts").mockResolvedValue({ contacts, total: contacts.length, limit: 5, offset: 0 });
+  vi.spyOn(api, "listContacts").mockImplementation(async (page) => {
+    const q = (page?.q ?? "").toLowerCase();
+    const type = page?.type ?? "all";
+    const hits = contacts.filter(
+      (c) =>
+        (type === "all" || c.type === type) &&
+        (q === "" || [c.name, c.email, c.phone].some((v) => (v ?? "").toLowerCase().includes(q))),
+    );
+    return { contacts: hits, total: hits.length, limit: 5, offset: 0 };
+  });
   render(<Home />);
   await screen.findByText("Ada Lovelace");
 }
@@ -39,12 +48,12 @@ describe("CK-20 Clear filters on Home", () => {
     await user.type(search, "cleo");
     const btn = screen.getByRole("button", { name: "Clear filters" });
     expect(btn.parentElement).toHaveClass("list-filter-row");
-    expect(screen.getByText("1 match in 3 loaded (3 total)")).toBeInTheDocument();
+    expect(await screen.findByText("1 match across all contacts (1 loaded)")).toBeInTheDocument();
 
     await user.click(btn);
     expect(search).toHaveValue("");
     expect(screen.getByRole("combobox", { name: "Filter by type" })).toHaveValue("all");
-    expect(screen.getByText("3 of 3 contacts")).toBeInTheDocument();
+    expect(await screen.findByText("3 of 3 contacts")).toBeInTheDocument();
     for (const name of ["Ada Lovelace", "Bram Stone", "Cleo Park"]) {
       expect(screen.getByText(name)).toBeInTheDocument();
     }
@@ -59,12 +68,12 @@ describe("CK-20 Clear filters on Home", () => {
     const search = screen.getByRole("searchbox", { name: "Filter contacts" });
     await user.selectOptions(select, "personal");
     expect(screen.queryByText("Ada Lovelace")).toBeNull();
-    expect(screen.getByText("1 match in 3 loaded (3 total)")).toBeInTheDocument();
+    expect(screen.getByText("1 match across all contacts (1 loaded)")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(select).toHaveValue("all");
     expect(search).toHaveValue("");
-    expect(screen.getByText("3 of 3 contacts")).toBeInTheDocument();
+    expect(await screen.findByText("3 of 3 contacts")).toBeInTheDocument();
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
     expect(search).toHaveFocus();
     expect(clearButton()).toBeNull();
@@ -81,7 +90,7 @@ describe("CK-20 Clear filters on Home", () => {
     expect(select).toHaveValue("all");
     expect(search).toHaveValue("");
     expect(screen.getByText("Bram Stone")).toBeInTheDocument();
-    expect(screen.getByText("3 of 3 contacts")).toBeInTheDocument();
+    expect(await screen.findByText("3 of 3 contacts")).toBeInTheDocument();
     expect(search).toHaveFocus();
   });
 });

@@ -12,7 +12,16 @@ const contacts: Contact[] = [
 ];
 
 async function renderHome() {
-  vi.spyOn(api, "listContacts").mockResolvedValue({ contacts, total: contacts.length, limit: 5, offset: 0 });
+  vi.spyOn(api, "listContacts").mockImplementation(async (page) => {
+    const q = (page?.q ?? "").toLowerCase();
+    const type = page?.type ?? "all";
+    const hits = contacts.filter(
+      (c) =>
+        (type === "all" || c.type === type) &&
+        (q === "" || [c.name, c.email, c.phone].some((v) => (v ?? "").toLowerCase().includes(q))),
+    );
+    return { contacts: hits, total: hits.length, limit: 5, offset: 0 };
+  });
   render(<Home />);
   await screen.findByText("Ada Lovelace");
 }
@@ -38,7 +47,7 @@ describe("CK-18 type filter on Home", () => {
     await user.selectOptions(select, "personal");
     expect(screen.getByText("Bram Stone")).toBeInTheDocument();
     expect(screen.queryByText("Ada Lovelace")).toBeNull();
-    expect(screen.getByText("1 match in 3 loaded (3 total)")).toBeInTheDocument();
+    expect(screen.getByText("1 match across all contacts (1 loaded)")).toBeInTheDocument();
 
     await user.selectOptions(select, "professional");
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();

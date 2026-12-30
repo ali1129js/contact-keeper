@@ -42,9 +42,9 @@ describe("CK-21 Load all remaining contacts", () => {
 
     const calls = spy.mock.calls.slice(1).map(([p]) => p);
     expect(calls).toEqual([
-      { limit: 100, offset: 5 },
-      { limit: 100, offset: 105 },
-      { limit: 100, offset: 205 },
+      { limit: 100, offset: 5, q: "", type: "all" },
+      { limit: 100, offset: 105, q: "", type: "all" },
+      { limit: 100, offset: 205, q: "", type: "all" },
     ]);
     expect(screen.queryByRole("button", { name: /Load all/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Load more/ })).not.toBeInTheDocument();

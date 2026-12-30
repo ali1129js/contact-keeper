@@ -46,22 +46,61 @@ export function Home() {
   const [helpOpen, setHelpOpen] = useState(false);
   const filterRef = useRef<HTMLInputElement>(null);
   const editButtons = useRef(new Map<string, HTMLButtonElement>());
+  // CK-29: the text filter is sent to the server after a short debounce.
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  // Responses to outdated requests are ignored by comparing this request number.
+  const requestSeq = useRef(0);
+  const filtersRef = useRef({ q: "", type: "all" as TypeFilter });
 
   useEffect(() => {
-    async function initialLoad() {
+    const timer = setTimeout(() => setDebouncedQuery(query.trim().slice(0, 100)), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const serverFilters = useCallback(
+    () => ({ q: filtersRef.current.q, type: filtersRef.current.type }),
+    [],
+  );
+
+  useEffect(() => {
+    filtersRef.current = { q: debouncedQuery, type: typeFilter };
+    const seq = ++requestSeq.current;
+    setLoading(true);
+    async function loadFiltered() {
       try {
-        const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: 0 });
+        const page = await api.listContacts({
+          limit: CONTACT_PAGE_SIZE,
+          offset: 0,
+          q: debouncedQuery,
+          type: typeFilter,
+        });
+        if (seq !== requestSeq.current) return;
         setContacts(page.contacts);
         setTotal(page.total);
+        setLoadError(null);
       } catch {
+        if (seq !== requestSeq.current) return;
         setLoadError("initial");
       } finally {
-        setLoading(false);
+        if (seq === requestSeq.current) setLoading(false);
       }
     }
-    void initialLoad();
-  }, []);
+    void loadFiltered();
+  }, [debouncedQuery, typeFilter]);
 
+
+  /** Reloads the first page of the current filters after a create, edit or delete. */
+  async function refreshFiltered() {
+    const seq = ++requestSeq.current;
+    try {
+      const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: 0, ...serverFilters() });
+      if (seq !== requestSeq.current) return;
+      setContacts(page.contacts);
+      setTotal(page.total);
+    } catch {
+      if (seq === requestSeq.current) setLoadError("initial");
+    }
+  }
 
   const closeHelp = useCallback(() => setHelpOpen(false), []);
 
@@ -114,7 +153,9 @@ export function Home() {
     loadLock.current = true;
     setLoadingMore(true);
     try {
-      const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: contacts.length });
+      const seq = requestSeq.current;
+      const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: contacts.length, ...serverFilters() });
+      if (seq !== requestSeq.current) return;
       setContacts((cs) => appendUnique(cs, page.contacts));
       setTotal(page.total);
       setLoadError(null);
@@ -131,17 +172,19 @@ export function Home() {
     if (loadLock.current || loadingAll || loadingMore || !hasMore || loadError === "initial") return;
     loadLock.current = true;
     setLoadingAll(true);
+    const seq = requestSeq.current;
     try {
       let offset = contacts.length;
       let knownTotal = total;
       const fetched: Contact[] = [];
       while (offset < knownTotal) {
-        const page = await api.listContacts({ limit: LOAD_ALL_PAGE_SIZE, offset });
+        const page = await api.listContacts({ limit: LOAD_ALL_PAGE_SIZE, offset, ...serverFilters() });
         knownTotal = page.total;
         if (page.contacts.length === 0) break;
         fetched.push(...page.contacts);
         offset += page.contacts.length;
       }
+      if (seq !== requestSeq.current) return;
       setContacts((cs) => appendUnique(cs, fetched));
       setTotal(knownTotal);
       setLoadError(null);
@@ -161,7 +204,9 @@ export function Home() {
       if (loadError === "initial") {
         loadLock.current = true;
         try {
-          const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: 0 });
+          const seq = requestSeq.current;
+          const page = await api.listContacts({ limit: CONTACT_PAGE_SIZE, offset: 0, ...serverFilters() });
+          if (seq !== requestSeq.current) return;
           setContacts(page.contacts);
           setTotal(page.total);
           setEditing((current) =>
@@ -216,25 +261,37 @@ export function Home() {
   async function save(data: ContactInput) {
     if (editing) {
       const updated = await api.updateContact(editing._id, data);
-      setContacts((cs) => cs.map((c) => (c._id === updated._id ? updated : c)));
+      // With active filters the server decides whether the contact still matches.
+      if (serverFiltersActive()) await refreshFiltered();
+      else setContacts((cs) => cs.map((c) => (c._id === updated._id ? updated : c)));
       setEditing(null);
     } else {
       const created = await api.createContact(data);
-      setContacts((cs) => [created, ...cs]);
-      setTotal((n) => n + 1);
+      if (serverFiltersActive()) await refreshFiltered();
+      else {
+        setContacts((cs) => [created, ...cs]);
+        setTotal((n) => n + 1);
+      }
       setPrefill(null);
     }
   }
 
   async function remove(id: string) {
     await api.deleteContact(id);
-    setContacts((cs) => cs.filter((c) => c._id !== id));
-    setTotal((n) => Math.max(0, n - 1));
+    if (serverFiltersActive()) await refreshFiltered();
+    else {
+      setContacts((cs) => cs.filter((c) => c._id !== id));
+      setTotal((n) => Math.max(0, n - 1));
+    }
     if (editing?._id === id) setEditing(null);
   }
 
+  function serverFiltersActive() {
+    return filtersRef.current.q !== "" || filtersRef.current.type !== "all";
+  }
+
   const countLabel = filterActive
-    ? `${visible.length} match${visible.length === 1 ? "" : "es"} in ${contacts.length} loaded (${total} total)`
+    ? `${total} match${total === 1 ? "" : "es"} across all contacts (${contacts.length} loaded)`
     : `${contacts.length} of ${total} contact${total === 1 ? "" : "s"}`;
 
   return (

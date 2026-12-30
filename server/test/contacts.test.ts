@@ -281,4 +281,65 @@ describe("contacts API", () => {
       expect(res.body.phone).toBeUndefined();
     });
   });
+
+  describe("CK-29 server-side search and type filter", () => {
+    async function add(name: string, email: string, phone: string, type: string) {
+      const res = await request(app).post("/api/contacts").set(auth()).send({ name, email, phone, type });
+      expect(res.status).toBe(201);
+    }
+    const names = (body: { contacts: { name: string }[] }) => body.contacts.map((c) => c.name).sort();
+
+    beforeEach(async () => {
+      for (let i = 1; i <= 7; i += 1) await add(`Filler ${i}`, `filler${i}@example.com`, `555-011${i}`, "personal");
+      await add("Zelda Older", "zelda@example.com", "555-0199", "professional");
+      await add("Dot (Test)", "dot@example.com", "555-0188", "personal");
+    });
+
+    it("finds a match that is older than the first page", async () => {
+      const first = await request(app).get("/api/contacts?limit=1").set(auth());
+      expect(first.body.contacts.map((c: { name: string }) => c.name)).not.toContain("Zelda Older");
+      const found = await request(app).get("/api/contacts?limit=5&q=zelda").set(auth());
+      expect(found.status).toBe(200);
+      expect(names(found.body)).toEqual(["Zelda Older"]);
+      expect(found.body.total).toBe(1);
+    });
+
+    it("matches name, email or phone case-insensitively and combines with type", async () => {
+      expect(names((await request(app).get("/api/contacts?q=ZELDA@EXAMPLE").set(auth())).body)).toEqual(["Zelda Older"]);
+      expect(names((await request(app).get("/api/contacts?q=555-0199").set(auth())).body)).toEqual(["Zelda Older"]);
+      const both = await request(app).get("/api/contacts?q=filler&type=professional").set(auth());
+      expect(both.body.total).toBe(0);
+      const typed = await request(app).get("/api/contacts?type=professional&limit=2").set(auth());
+      expect(typed.body.total).toBe(1);
+      expect(names(typed.body)).toEqual(["Zelda Older"]);
+    });
+
+    it("treats regular expression characters as literal text", async () => {
+      const dot = await request(app).get("/api/contacts?q=" + encodeURIComponent("(Test)")).set(auth());
+      expect(names(dot.body)).toEqual(["Dot (Test)"]);
+      const any = await request(app).get("/api/contacts?q=" + encodeURIComponent(".*")).set(auth());
+      expect(any.body.total).toBe(0);
+    });
+
+    it("pages filtered results and keeps the filtered total", async () => {
+      const page = await request(app).get("/api/contacts?q=filler&limit=3&offset=6").set(auth());
+      expect(page.body.total).toBe(7);
+      expect(page.body.contacts).toHaveLength(1);
+    });
+
+    it("never returns another user's contacts", async () => {
+      const other = await tokenFor("other@example.com");
+      await request(app)
+        .post("/api/contacts")
+        .set({ Authorization: `Bearer ${other}` })
+        .send({ name: "Zelda Other", type: "professional" });
+      const mine = await request(app).get("/api/contacts?q=zelda").set(auth());
+      expect(names(mine.body)).toEqual(["Zelda Older"]);
+    });
+
+    it("rejects a too long q and an unknown type", async () => {
+      expect((await request(app).get("/api/contacts?q=" + "a".repeat(101)).set(auth())).status).toBe(400);
+      expect((await request(app).get("/api/contacts?type=work").set(auth())).status).toBe(400);
+    });
+  });
 });

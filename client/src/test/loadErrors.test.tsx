@@ -92,7 +92,7 @@ describe("CK-27 contact loading errors", () => {
     fail = () => false;
     await user.click(retryButton());
     await screen.findByText("Person 001");
-    expect(list).toHaveBeenLastCalledWith({ limit: 5, offset: 0 });
+    expect(list).toHaveBeenLastCalledWith({ limit: 5, offset: 0, q: "", type: "all" });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getAllByRole("article")).toHaveLength(5);
     expect(screen.getAllByText("New Person")).toHaveLength(1);
@@ -177,7 +177,7 @@ describe("CK-27 contact loading errors", () => {
     });
     await user.click(retryButton());
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
-    expect(list).toHaveBeenLastCalledWith({ limit: 5, offset: 6 });
+    expect(list).toHaveBeenLastCalledWith({ limit: 5, offset: 6, q: "", type: "all" });
     expect(screen.getAllByRole("article")).toHaveLength(11);
     expect(screen.getAllByText("Person 001")).toHaveLength(1);
     expect(screen.getByText("Person 010")).toBeInTheDocument();
@@ -193,7 +193,7 @@ describe("CK-27 contact loading errors", () => {
 
     await user.click(screen.getByRole("button", { name: /Load all/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load more contacts.");
-    expect(list).toHaveBeenLastCalledWith({ limit: 100, offset: 105 });
+    expect(list).toHaveBeenLastCalledWith({ limit: 100, offset: 105, q: "", type: "all" });
     expect(articles()).toEqual(before);
 
     fail = () => false;
@@ -201,9 +201,9 @@ describe("CK-27 contact loading errors", () => {
     await user.click(retryButton());
     await screen.findByText("Person 230");
     expect(list.mock.calls.map(([p]) => p)).toEqual([
-      { limit: 100, offset: 5 },
-      { limit: 100, offset: 105 },
-      { limit: 100, offset: 205 },
+      { limit: 100, offset: 5, q: "", type: "all" },
+      { limit: 100, offset: 105, q: "", type: "all" },
+      { limit: 100, offset: 205, q: "", type: "all" },
     ]);
     expect(screen.getAllByRole("article")).toHaveLength(230);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
