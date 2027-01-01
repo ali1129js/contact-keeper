@@ -54,7 +54,7 @@ function normalizeNameOnly(name: string, email?: string, phone?: string): string
   return cleanName ? cleanName : null;
 }
 
-function validateRow(raw: unknown, index: number): { ok: true; contact: ContactInput } | { ok: false; reason: string } {
+export function validateRow(raw: unknown, index: number): { ok: true; contact: ContactInput } | { ok: false; reason: string } {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return { ok: false, reason: `Row ${index + 1}: must be an object` };
   }

@@ -1,0 +1,47 @@
+{
+  "maxBytes": 2097152,
+  "maxRows": 500,
+  "aliases": {
+    "name": [
+      "name",
+      "full name",
+      "fullname",
+      "contact name",
+      "kontaktname"
+    ],
+    "email": [
+      "email",
+      "e-mail",
+      "e mail",
+      "email address",
+      "e-mail address",
+      "emailadresse",
+      "e-mail-adresse",
+      "email-adresse"
+    ],
+    "phone": [
+      "phone",
+      "telephone",
+      "tel",
+      "tel.",
+      "phone number",
+      "telefon",
+      "telefonnummer",
+      "mobile",
+      "mobil",
+      "handy"
+    ],
+    "type": [
+      "type",
+      "typ",
+      "contact type",
+      "kontakttyp"
+    ]
+  },
+  "protectedPhonePrefixes": [
+    "=",
+    "+",
+    "-",
+    "@"
+  ]
+}

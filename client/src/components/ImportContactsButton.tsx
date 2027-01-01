@@ -8,6 +8,8 @@ import {
   type ImportPlan,
 } from "../lib/importContacts";
 import type { Contact } from "../lib/types";
+import { parseContactsCsv } from "../lib/importContactsCsv";
+import csvHeaders from "../lib/csvHeaders.json";
 
 interface Props {
   onImported: (created: Contact[]) => void;
@@ -16,6 +18,7 @@ interface Props {
 
 export function ImportContactsButton({ onImported, loadExisting }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
 
@@ -29,7 +32,7 @@ export function ImportContactsButton({ onImported, loadExisting }: Props) {
     if (plan) cancelRef.current?.focus();
   }, [plan]);
 
-  async function onFileChange(event: ChangeEvent<HTMLInputElement>) {
+  async function onFileChange(event: ChangeEvent<HTMLInputElement>, format: "json" | "csv" = "json") {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || busy || saving) return;
@@ -38,8 +41,12 @@ export function ImportContactsButton({ onImported, loadExisting }: Props) {
     setError(null);
     setStatus(null);
     try {
+      if (format === "csv" && file.size > csvHeaders.maxBytes) {
+        setError("The CSV file is too large. Choose a file of 2 MB or less.");
+        return;
+      }
       const raw = await readFileText(file);
-      const parsed = parseContactsJson(raw);
+      const parsed = format === "csv" ? parseContactsCsv(raw) : parseContactsJson(raw);
       if (!parsed.ok) {
         setError(parsed.error);
         return;
@@ -93,6 +100,24 @@ export function ImportContactsButton({ onImported, loadExisting }: Props) {
       >
         {busy ? "Checking..." : "Import JSON"}
       </button>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() => csvInputRef.current?.click()}
+        disabled={busy || saving}
+      >
+        Import CSV
+      </button>
+      <input
+        ref={csvInputRef}
+        type="file"
+        accept="text/csv,.csv"
+        aria-label="Import contacts CSV"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          void onFileChange(e, "csv");
+        }}
+      />
       <input
         ref={fileInputRef}
         type="file"
