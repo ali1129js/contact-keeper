@@ -10,6 +10,8 @@ import {
 import type { Contact } from "../lib/types";
 import { parseContactsCsv } from "../lib/importContactsCsv";
 import csvHeaders from "../lib/csvHeaders.json";
+import { parseContactsVCard } from "../lib/importContactsVCard";
+import vcardLimits from "../lib/vcardLimits.json";
 
 interface Props {
   onImported: (created: Contact[]) => void;
@@ -19,6 +21,7 @@ interface Props {
 export function ImportContactsButton({ onImported, loadExisting }: Props) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
+  const vcardInputRef = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
 
@@ -32,7 +35,7 @@ export function ImportContactsButton({ onImported, loadExisting }: Props) {
     if (plan) cancelRef.current?.focus();
   }, [plan]);
 
-  async function onFileChange(event: ChangeEvent<HTMLInputElement>, format: "json" | "csv" = "json") {
+  async function onFileChange(event: ChangeEvent<HTMLInputElement>, format: "json" | "csv" | "vcard" = "json") {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || busy || saving) return;
@@ -45,8 +48,17 @@ export function ImportContactsButton({ onImported, loadExisting }: Props) {
         setError("The CSV file is too large. Choose a file of 2 MB or less.");
         return;
       }
+      if (format === "vcard" && file.size > vcardLimits.maxBytes) {
+        setError("The vCard file is too large. Choose a file of 2 MB or less.");
+        return;
+      }
       const raw = await readFileText(file);
-      const parsed = format === "csv" ? parseContactsCsv(raw) : parseContactsJson(raw);
+      const parsed =
+        format === "vcard"
+          ? parseContactsVCard(raw)
+          : format === "csv"
+            ? parseContactsCsv(raw)
+            : parseContactsJson(raw);
       if (!parsed.ok) {
         setError(parsed.error);
         return;
@@ -108,6 +120,24 @@ export function ImportContactsButton({ onImported, loadExisting }: Props) {
       >
         Import CSV
       </button>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={() => vcardInputRef.current?.click()}
+        disabled={busy || saving}
+      >
+        Import vCard
+      </button>
+      <input
+        ref={vcardInputRef}
+        type="file"
+        accept="text/vcard,text/x-vcard,.vcf"
+        aria-label="Import contacts vCard"
+        style={{ display: "none" }}
+        onChange={(e) => {
+          void onFileChange(e, "vcard");
+        }}
+      />
       <input
         ref={csvInputRef}
         type="file"
@@ -146,7 +176,7 @@ export function ImportContactsButton({ onImported, loadExisting }: Props) {
           }}
         >
           <div
-            className="dialog card"
+            className={plan.format === "vcard" ? "dialog card dialog-vcard" : "dialog card"}
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
@@ -181,8 +211,18 @@ export function ImportContactsButton({ onImported, loadExisting }: Props) {
             )}
             {plan.invalid.length > 0 ? (
               <p className="alert" role="alert">
-                Skipped invalid rows: {plan.invalid.slice(0, 3).map((r) => r.reason).join("; ")}
+                Skipped invalid rows: {plan.invalid.slice(0, plan.format === "vcard" ? undefined : 3).map((r) => r.reason).join("; ")}
               </p>
+            ) : null}
+            {plan.warnings && plan.warnings.length > 0 ? (
+              <div>
+                <p>Extra contact details:</p>
+                <ul aria-label="Extra contact details">
+                  {plan.warnings.map((warning) => (
+                    <li key={warning.index}>{warning.reason}</li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
             <div className="dialog-actions">
               <button

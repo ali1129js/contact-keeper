@@ -18,7 +18,14 @@ export interface DuplicateRow {
   reason: string;
 }
 
+export interface ImportWarning {
+  index: number;
+  reason: string;
+}
+
 export interface ParsedImportFile {
+  warnings?: ImportWarning[];
+  format?: "vcard";
   valid: ContactInput[];
   invalid: InvalidRow[];
 }
@@ -28,6 +35,8 @@ export type ParseContactsResult =
   | { ok: false; error: string };
 
 export interface ImportPlan {
+  warnings?: ImportWarning[];
+  format?: "vcard";
   toImport: ContactInput[];
   duplicates: DuplicateRow[];
   invalid: InvalidRow[];
@@ -198,7 +207,13 @@ export function planContactImport(
     toImport.push(candidate);
   }
 
-  return { toImport, duplicates, invalid: parsed.invalid };
+  return {
+    toImport,
+    duplicates,
+    invalid: parsed.invalid,
+    ...(parsed.warnings ? { warnings: parsed.warnings } : {}),
+    ...(parsed.format ? { format: parsed.format } : {}),
+  };
 }
 
 export function readFileText(file: File): Promise<string> {

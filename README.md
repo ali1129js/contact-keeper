@@ -1,6 +1,6 @@
 # Contact Keeper
 
-A full stack contact manager: sign up, log in and keep a private list of personal and professional contacts with add, edit, delete, instant filtering and a JSON export of your own contacts. Contacts can also be exported as CSV and imported from JSON or CSV files through a preview before anything is saved.
+A full stack contact manager: sign up, log in and keep a private list of personal and professional contacts with add, edit, delete, instant filtering and a JSON export of your own contacts. Contacts can also be exported as CSV and imported from JSON, CSV or vCard 3.0/4.0 (.vcf) files through a preview before anything is saved.
 
 Originally built in 2019 as a MERN learning project, refreshed in 2026 as a strict TypeScript app with validation, tests and env-only configuration.
 

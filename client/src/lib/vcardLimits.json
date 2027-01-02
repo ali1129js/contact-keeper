@@ -1,0 +1,5 @@
+{
+  "maxBytes": 2097152,
+  "maxContacts": 500,
+  "supportedVersions": ["3.0", "4.0"]
+}
